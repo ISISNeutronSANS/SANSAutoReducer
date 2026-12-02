@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sans-auto-reducer"
+version = "0.1.0"
+description = "Automated ISIS SANS data reduction and live matplotlib plotting application triggered by instrument data collection."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "numpy",
+    "matplotlib",
+    "h5py",
+    "qtpy",
+]
+
+[project.scripts]
+sans-auto-reducer = "sans_auto_reducer.gui.main_window:main"
+
+[tool.setuptools.packages.find]
+include = ["sans_auto_reducer*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

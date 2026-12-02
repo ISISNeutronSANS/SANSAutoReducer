@@ -1,0 +1,30 @@
+{
+  "instrument": "LARMOR",
+  "user_file": "/home/isissansspark/Documents/data/LARMOR/Masks/USER_Buchholz_263D_Changer_r100461.TOML",
+  "data_search_dirs": [
+    "/home/isissansspark/Documents/data/LARMOR/Masks/"
+  ],
+  "raw_data_dir": "/ISISData/LARMOR/Instrument/data/cycle_26_3",
+  "run_filename_template": "{instrument}00{run}.nxs",
+  "output_dir": "./reduced_data",
+  "default_sample_trans": "100462",
+  "default_sample_direct": "100461",
+  "default_can_trans": "100461",
+  "default_can_direct": "100461",
+  "default_strategy": "standard_1d",
+  "wavelength_min": null,
+  "wavelength_max": null,
+  "save_nxcansas": true,
+  "save_nexus": false,
+  "save_transmission": true,
+  "save_unsubtracted_and_can": true,
+  "custom_strategies_dir": "",
+  "conda_env": "mantid7p0-developer",
+  "conda_executable": "conda",
+  "python_executable": "",
+  "use_mock_reducer": false,
+  "reduction_timeout_seconds": 600,
+  "server_host": "127.0.0.1",
+  "server_port": 8765,
+  "auto_select_new_datasets": true
+}
