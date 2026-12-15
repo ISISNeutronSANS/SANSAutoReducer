@@ -46,6 +46,33 @@ class AppSettings:
     save_unsubtracted_and_can: bool = True
     custom_strategies_dir: str = ""
 
+    # Add runs (summing raw data files with the ISIS SANS run adder)
+    #: Folder for added (summed) run files. Added to the Mantid data search path.
+    #: Must NOT be the reduced data output folder (or inside it).
+    added_runs_dir: str = "./added_runs"
+    add_runs_save_as_event: bool = False
+    add_runs_binning: str = "Monitors"  # "Monitors", "SaveAsEventData" or a rebin string
+    add_runs_overlay: bool = False
+    add_runs_check_uuids: bool = True
+    #: HDF5 paths (tried in order) holding the sample UUID in each raw NeXus file
+    add_runs_sample_uuid_paths: List[str] = field(
+        default_factory=lambda: [
+            "raw_data_1/sample/uuid",
+            "raw_data_1/sample/sample_id",
+            "raw_data_1/sample/id",
+            "raw_data_1/selog/sample_id/value",
+            "raw_data_1/selog/sample_uuid/value",
+        ]
+    )
+    #: HDF5 paths (tried in order) holding the measurement UUID in each raw NeXus file
+    add_runs_measurement_uuid_paths: List[str] = field(
+        default_factory=lambda: [
+            "raw_data_1/measurement_id",
+            "raw_data_1/measurement_uuid",
+            "raw_data_1/selog/measurement_id/value",
+        ]
+    )
+
     # Mantid execution environment
     conda_env: str = "mantid7p0-developer"
     conda_executable: str = "conda"
@@ -86,7 +113,34 @@ class AppSettings:
             user_parent = str(Path(self.user_file).parent)
             if user_parent not in dirs:
                 dirs.append(user_parent)
+        added = self.resolved_added_runs_dir()
+        if added and not self.added_runs_dir_error():
+            if str(added) not in dirs:
+                dirs.append(str(added))
         return ";".join(dirs) + (";" if dirs else "")
+
+    def resolved_added_runs_dir(self) -> Optional[Path]:
+        """Absolute path of the added-runs folder (or None if not configured)."""
+        text = (self.added_runs_dir or "").strip()
+        if not text:
+            return None
+        return Path(text).expanduser().resolve()
+
+    def added_runs_dir_error(self) -> Optional[str]:
+        """Return a message if the added-runs folder is invalid, otherwise None.
+
+        The folder must differ from the reduced data output folder and must not be
+        nested inside it, so the Mantid search path is not polluted with reduced data.
+        """
+        added = self.resolved_added_runs_dir()
+        if added is None:
+            return "No added-runs folder is configured."
+        output = Path(self.output_dir or ".").expanduser().resolve()
+        if added == output:
+            return f"Added-runs folder must not be the reduced data folder ({output})."
+        if output in added.parents:
+            return f"Added-runs folder must not be inside the reduced data folder ({output})."
+        return None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize settings to a JSON-compatible dictionary."""

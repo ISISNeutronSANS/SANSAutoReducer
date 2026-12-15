@@ -77,3 +77,29 @@ class MyCustomReduction(BaseReductionStrategy):
 ```bash
 pytest -v
 ```
+
+## Adding runs
+
+Raw runs can be summed with the ISIS SANS run adder (`SANSadd2.add_runs`, the function behind the
+ISIS SANS GUI "Sum Runs" page), either from the **Add Runs** tab or from the sequencer:
+
+```python
+from sans_auto_reducer.ipc.client import ReducerClient
+client = ReducerClient("http://127.0.0.1:8765")
+res = client.add_runs([123450, 123452, 123456])          # or "123450,123452-123456"
+if res["status"] == "completed":
+    added = res["output_files"][0]                       # .../added_runs/LARMOR00123456-add.nxs
+    client.trigger_reduction("LARMOR00123456-add.nxs", can_run=123449)
+elif res["metadata"].get("uuid_mismatch"):
+    print("Not added:", res["message"])
+```
+
+HTTP endpoint: `POST /add_runs` with `{"runs": [...], "wait": true, "callback_url": "..."}`.
+
+* Runs are sorted by run number and the output is named after the largest run (`<template stem>-add.nxs`).
+* Runs are only added if the **sample UUID** and **measurement UUID** of every file match. The NeXus
+  paths searched are set in *Settings → Add Runs*. To find the right paths in your files, run
+  `python -m sans_auto_reducer.reduction.add_runs LARMOR00123456.nxs`.
+* Added files go to `added_runs_dir`, which is added to the Mantid data search path. It must not be
+  the reduced-data folder or inside it.
+* Add jobs share the reduction queue, so a reduction submitted after an add waits for the added file.

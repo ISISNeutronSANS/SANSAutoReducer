@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 
 from sans_auto_reducer.config import AppSettings
 from sans_auto_reducer.models import ReductionRequest, ReductionResult
+from sans_auto_reducer.reduction.add_runs import ADD_RUNS_JOB, AddRunsError, make_add_runs_request
 from sans_auto_reducer.reduction.base import get_default_registry
 from sans_auto_reducer.reduction.runner import ReductionRunner
 
@@ -140,7 +141,7 @@ class ReductionServer:
                 parsed = urlparse(self.path)
                 path = parsed.path.rstrip("/") or "/"
 
-                if path != "/reduce":
+                if path not in ("/reduce", "/add_runs"):
                     self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Not found: {path}"})
                     return
 
@@ -162,8 +163,18 @@ class ReductionServer:
                 wait_flag = bool(payload.pop("wait", False)) or wait_query
 
                 try:
-                    request = ReductionRequest.from_dict(payload)
-                except ValueError as exc:
+                    if path == "/add_runs":
+                        if "runs" not in payload:
+                            raise ValueError("'runs' (list of run numbers/files) is required.")
+                        extra = {
+                            k: payload[k]
+                            for k in ("callback_url", "job_id", "extra_params")
+                            if payload.get(k) is not None
+                        }
+                        request = make_add_runs_request(payload["runs"], **extra)
+                    else:
+                        request = ReductionRequest.from_dict(payload)
+                except (ValueError, AddRunsError) as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                     return
 
@@ -237,7 +248,10 @@ class ReductionServer:
         if self._on_job_queued:
             self._on_job_queued(request)
         self._queue.put(request)
-        self._log(f"Queued job {request.job_id} (run={request.sample_run}, strategy={strategy})")
+        if strategy == ADD_RUNS_JOB:
+            self._log(f"Queued job {request.job_id} (add runs: {', '.join(request.runs)})")
+        else:
+            self._log(f"Queued job {request.job_id} (run={request.sample_run}, strategy={strategy})")
         return initial
 
     def get_job(self, job_id: str) -> Optional[ReductionResult]:

@@ -15,6 +15,7 @@ from sans_auto_reducer.config import AppSettings
 from sans_auto_reducer.models import ReductionRequest, ReductionResult
 from sans_auto_reducer.reduction.base import get_default_registry
 import sans_auto_reducer.reduction.strategies  # noqa: F401
+from sans_auto_reducer.reduction.add_runs import ADD_RUNS_JOB
 
 
 class ReductionRunner:
@@ -85,7 +86,10 @@ class ReductionRunner:
 
         requires_mantid = True
         try:
-            requires_mantid = registry.get(strategy_name).requires_mantid
+            if strategy_name == ADD_RUNS_JOB:
+                requires_mantid = True
+            else:
+                requires_mantid = registry.get(strategy_name).requires_mantid
         except KeyError:
             # Strategy may only be available inside custom_strategies_dir or worker env
             requires_mantid = not settings.use_mock_reducer
@@ -100,7 +104,14 @@ class ReductionRunner:
             res_path = tmp / "result.json"
 
             req_path.write_text(json.dumps(request.to_dict(), indent=2), encoding="utf-8")
-            set_path.write_text(json.dumps(settings.to_dict(), indent=2), encoding="utf-8")
+            settings_dict = settings.to_dict()
+            # Resolve relative folders here so the worker (which runs with cwd=project root)
+            # uses exactly the same folders as the GUI / server process.
+            added_dir = settings.resolved_added_runs_dir()
+            if added_dir is not None:
+                settings_dict["added_runs_dir"] = str(added_dir)
+            settings_dict["output_dir"] = str(Path(settings.output_dir or ".").expanduser().resolve())
+            set_path.write_text(json.dumps(settings_dict, indent=2), encoding="utf-8")
 
             cmd = self.build_worker_command(
                 settings=settings,

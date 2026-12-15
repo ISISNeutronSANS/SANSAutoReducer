@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import threading
 import time
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, List, Optional
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -103,6 +103,40 @@ class ReducerClient:
         return self._request_json(
             "POST",
             "/reduce",
+            payload=payload,
+            timeout=wait_timeout if wait else self.timeout,
+        )
+
+    def add_runs(
+        self,
+        runs: List[str | int] | str,
+        *,
+        callback_url: Optional[str] = None,
+        wait: bool = True,
+        wait_timeout: float = 600.0,
+    ) -> Dict[str, Any]:
+        """Add (sum) several raw runs with the ISIS SANS run adder.
+
+        ``runs`` may be a list of run numbers / file names or a string such as
+        ``"123450,123452-123456"``. The added file is named after the largest run
+        (e.g. ``LARMOR00123456-add.nxs``) and saved to the reducer's added-runs folder,
+        which is on the Mantid search path, so it can then be used as ``sample_run``
+        or ``can_run`` in ``trigger_reduction``.
+
+        Runs are only added if their sample and measurement UUIDs all match. The
+        returned/callback result has ``status`` ``"completed"`` (``output_files[0]``
+        is the added file) or ``"failed"`` (``metadata["uuid_mismatch"]`` tells you
+        whether the UUID check was the reason).
+        """
+        payload: Dict[str, Any] = {
+            "runs": runs if isinstance(runs, str) else [str(r) for r in runs],
+            "wait": wait,
+        }
+        if callback_url is not None:
+            payload["callback_url"] = callback_url
+        return self._request_json(
+            "POST",
+            "/add_runs",
             payload=payload,
             timeout=wait_timeout if wait else self.timeout,
         )

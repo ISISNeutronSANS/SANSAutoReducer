@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Optional
 
@@ -19,6 +20,7 @@ QFileDialog = QtWidgets.QFileDialog
 QFormLayout = QtWidgets.QFormLayout
 QHBoxLayout = QtWidgets.QHBoxLayout
 QLineEdit = QtWidgets.QLineEdit
+QMessageBox = QtWidgets.QMessageBox
 QPlainTextEdit = QtWidgets.QPlainTextEdit
 QPushButton = QtWidgets.QPushButton
 QSpinBox = QtWidgets.QSpinBox
@@ -179,6 +181,46 @@ class SettingsDialog(QDialog):
 
         tabs.addTab(server_tab, "Trigger Server")
 
+        # --- Tab 4: Add Runs ---
+        add_tab = QWidget()
+        add_form = QFormLayout(add_tab)
+
+        self.added_runs_dir_edit = QLineEdit()
+        self.added_runs_dir_edit.setToolTip(
+            "Folder for added (summed) run files. It is added to the Mantid data search "
+            "path, so it must be different from (and not inside) the reduced data folder."
+        )
+        add_form.addRow(
+            "Added Runs Folder:", self._with_browse(self.added_runs_dir_edit, is_dir=True)
+        )
+
+        self.add_check_uuids_check = QCheckBox("Only add runs whose sample && measurement UUIDs match")
+        add_form.addRow("UUID Check:", self.add_check_uuids_check)
+
+        self.add_event_check = QCheckBox("Save added data as event data")
+        self.add_overlay_check = QCheckBox("Overlay event workspaces")
+        add_opts_row = QHBoxLayout()
+        add_opts_row.addWidget(self.add_event_check)
+        add_opts_row.addWidget(self.add_overlay_check)
+        add_opts_row.addStretch(1)
+        add_form.addRow("Event Options:", add_opts_row)
+
+        self.add_binning_edit = QLineEdit()
+        self.add_binning_edit.setPlaceholderText("Monitors (or a rebin string, e.g. 5,-0.02,100000)")
+        add_form.addRow("Histogram Binning:", self.add_binning_edit)
+
+        self.sample_uuid_paths_edit = QPlainTextEdit()
+        self.sample_uuid_paths_edit.setFixedHeight(80)
+        self.sample_uuid_paths_edit.setPlaceholderText("One HDF5 path per line, tried in order")
+        add_form.addRow("Sample UUID NeXus Paths:", self.sample_uuid_paths_edit)
+
+        self.measurement_uuid_paths_edit = QPlainTextEdit()
+        self.measurement_uuid_paths_edit.setFixedHeight(70)
+        self.measurement_uuid_paths_edit.setPlaceholderText("One HDF5 path per line, tried in order")
+        add_form.addRow("Measurement UUID NeXus Paths:", self.measurement_uuid_paths_edit)
+
+        tabs.addTab(add_tab, "Add Runs")
+
         # Settings file buttons + OK/Cancel
         bottom_row = QHBoxLayout()
         load_btn = QPushButton("Load Settings File...")
@@ -259,6 +301,25 @@ class SettingsDialog(QDialog):
         self.port_spin.setValue(s.server_port)
         self.auto_select_check.setChecked(s.auto_select_new_datasets)
 
+        self.added_runs_dir_edit.setText(s.added_runs_dir)
+        self.add_check_uuids_check.setChecked(s.add_runs_check_uuids)
+        self.add_event_check.setChecked(s.add_runs_save_as_event)
+        self.add_overlay_check.setChecked(s.add_runs_overlay)
+        self.add_binning_edit.setText(s.add_runs_binning)
+        self.sample_uuid_paths_edit.setPlainText("\n".join(s.add_runs_sample_uuid_paths))
+        self.measurement_uuid_paths_edit.setPlainText("\n".join(s.add_runs_measurement_uuid_paths))
+
+    @staticmethod
+    def _lines(edit: QPlainTextEdit) -> list:
+        return [line.strip() for line in edit.toPlainText().splitlines() if line.strip()]
+
+    def accept(self) -> None:  # type: ignore[override]
+        error = self.get_settings().added_runs_dir_error()
+        if error:
+            QMessageBox.warning(self, "Invalid Added Runs Folder", error)
+            return
+        super().accept()
+
     def get_settings(self) -> AppSettings:
         def _opt_float(text: str) -> Optional[float]:
             t = text.strip()
@@ -269,7 +330,8 @@ class SettingsDialog(QDialog):
             for line in self.search_dirs_edit.toPlainText().splitlines()
             if line.strip()
         ]
-        return AppSettings(
+        return replace(
+            self._settings,
             instrument=self.instrument_combo.currentText().strip() or "LARMOR",
             user_file=self.user_file_edit.text().strip(),
             data_search_dirs=search_dirs,
@@ -296,6 +358,13 @@ class SettingsDialog(QDialog):
             server_host=self.host_edit.text().strip() or "127.0.0.1",
             server_port=self.port_spin.value(),
             auto_select_new_datasets=self.auto_select_check.isChecked(),
+            added_runs_dir=self.added_runs_dir_edit.text().strip() or "./added_runs",
+            add_runs_check_uuids=self.add_check_uuids_check.isChecked(),
+            add_runs_save_as_event=self.add_event_check.isChecked(),
+            add_runs_overlay=self.add_overlay_check.isChecked(),
+            add_runs_binning=self.add_binning_edit.text().strip() or "Monitors",
+            add_runs_sample_uuid_paths=self._lines(self.sample_uuid_paths_edit),
+            add_runs_measurement_uuid_paths=self._lines(self.measurement_uuid_paths_edit),
         )
 
     @property
@@ -308,6 +377,7 @@ class SettingsDialog(QDialog):
         )
         if chosen:
             loaded = AppSettings.load(chosen)
+            self._settings = loaded
             self._settings_path = Path(chosen)
             self._populate_from_settings(loaded)
 

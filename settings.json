@@ -19,6 +19,23 @@
   "save_transmission": true,
   "save_unsubtracted_and_can": true,
   "custom_strategies_dir": "",
+  "added_runs_dir": "./added_runs",
+  "add_runs_save_as_event": false,
+  "add_runs_binning": "Monitors",
+  "add_runs_overlay": false,
+  "add_runs_check_uuids": true,
+  "add_runs_sample_uuid_paths": [
+    "raw_data_1/sample/uuid",
+    "raw_data_1/sample/sample_id",
+    "raw_data_1/sample/id",
+    "raw_data_1/selog/sample_id/value",
+    "raw_data_1/selog/sample_uuid/value"
+  ],
+  "add_runs_measurement_uuid_paths": [
+    "raw_data_1/measurement_id",
+    "raw_data_1/measurement_uuid",
+    "raw_data_1/selog/measurement_id/value"
+  ],
   "conda_env": "mantid7p0-developer",
   "conda_executable": "conda",
   "python_executable": "",

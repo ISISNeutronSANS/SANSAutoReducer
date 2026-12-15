@@ -49,6 +49,13 @@ QWidget = QtWidgets.QWidget
 from sans_auto_reducer.io.nxcansas import load_reduced_dataset
 from sans_auto_reducer.ipc.server import ReductionServer
 from sans_auto_reducer.models import ReducedDataset, ReductionRequest, ReductionResult
+from sans_auto_reducer.reduction.add_runs import (
+    ADD_RUNS_JOB,
+    added_file_name,
+    make_add_runs_request,
+    parse_run_list,
+    sort_runs,
+)
 from sans_auto_reducer.reduction.base import get_default_registry
 import sans_auto_reducer.reduction.strategies  # noqa: F401
 
@@ -138,6 +145,7 @@ class MainWindow(QMainWindow):
         left_tabs.setMinimumWidth(320)
         left_tabs.addTab(self._build_datasets_tab(), "Datasets")
         left_tabs.addTab(self._build_manual_run_tab(), "Run Reduction")
+        left_tabs.addTab(self._build_add_runs_tab(), "Add Runs")
         top_splitter.addWidget(left_tabs)
 
         # Right plot area
@@ -261,6 +269,103 @@ class MainWindow(QMainWindow):
         layout.addStretch(1)
         return panel
 
+    def _build_add_runs_tab(self) -> QWidget:
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+
+        form = QFormLayout()
+        self.add_runs_edit = QLineEdit()
+        self.add_runs_edit.setPlaceholderText("e.g. 123450, 123452-123456")
+        self.add_runs_edit.textChanged.connect(self._update_add_runs_preview)
+        form.addRow("Runs to Add:", self.add_runs_edit)
+
+        self.add_runs_output_label = QLabel("-")
+        form.addRow("Output File:", self.add_runs_output_label)
+
+        self.add_runs_dir_label = QLabel()
+        self.add_runs_dir_label.setWordWrap(True)
+        form.addRow("Saved To:", self.add_runs_dir_label)
+        layout.addLayout(form)
+
+        self.add_runs_btn = QPushButton("Add Runs Now")
+        self.add_runs_btn.clicked.connect(self._trigger_add_runs)
+        layout.addWidget(self.add_runs_btn)
+
+        self.add_runs_status_label = QLabel("No runs added yet.")
+        self.add_runs_status_label.setWordWrap(True)
+        layout.addWidget(self.add_runs_status_label)
+
+        use_row = QHBoxLayout()
+        self.use_added_sample_btn = QPushButton("Use as Sample Run")
+        self.use_added_sample_btn.clicked.connect(lambda: self._use_added_file(self.sample_run_edit))
+        self.use_added_can_btn = QPushButton("Use as Can Run")
+        self.use_added_can_btn.clicked.connect(lambda: self._use_added_file(self.can_run_edit))
+        for btn in (self.use_added_sample_btn, self.use_added_can_btn):
+            btn.setEnabled(False)
+            use_row.addWidget(btn)
+        layout.addLayout(use_row)
+
+        self._last_added_file: Optional[str] = None
+        self._refresh_add_runs_dir_label()
+        layout.addStretch(1)
+        return panel
+
+    def _refresh_add_runs_dir_label(self) -> None:
+        error = self._settings.added_runs_dir_error()
+        folder = self._settings.resolved_added_runs_dir()
+        if error:
+            self.add_runs_dir_label.setText(f"<span style='color:#b00'>{error}</span>")
+        else:
+            self.add_runs_dir_label.setText(f"{folder} (on Mantid search path)")
+
+    def _update_add_runs_preview(self) -> None:
+        try:
+            runs = sort_runs(parse_run_list(self.add_runs_edit.text()))
+            self.add_runs_output_label.setText(
+                f"{added_file_name(runs, self._settings)}  ({len(runs)} runs)"
+            )
+        except Exception as exc:
+            self.add_runs_output_label.setText(f"- ({exc})" if self.add_runs_edit.text().strip() else "-")
+
+    def _trigger_add_runs(self) -> None:
+        error = self._settings.added_runs_dir_error()
+        if error:
+            QMessageBox.warning(self, "Invalid Added Runs Folder", error)
+            return
+        try:
+            req = make_add_runs_request(self.add_runs_edit.text())
+        except Exception as exc:
+            QMessageBox.warning(self, "Invalid Run List", str(exc))
+            return
+        self.add_runs_status_label.setText(f"Queued: adding {', '.join(req.runs)}...")
+        self.server.submit(req)
+
+    def _use_added_file(self, target: QLineEdit) -> None:
+        if self._last_added_file:
+            # Bare file name: Mantid finds it via the added-runs search directory
+            target.setText(Path(self._last_added_file).name)
+
+    def _on_add_runs_completed(self, result: ReductionResult) -> None:
+        runs = ", ".join(result.metadata.get("runs", [])) or result.sample_run
+        if result.status == "completed" and result.output_files:
+            self._last_added_file = result.output_files[0]
+            self.append_log(f"[{result.job_id}] ADD RUNS COMPLETE: {result.message}")
+            self.add_runs_status_label.setText(
+                f"<span style='color:#070'>&#10004; Added {runs}<br>Saved {self._last_added_file}</span>"
+            )
+            self.statusBar().showMessage(f"Added runs saved: {Path(self._last_added_file).name}", 8000)
+            for btn in (self.use_added_sample_btn, self.use_added_can_btn):
+                btn.setEnabled(True)
+        else:
+            self.append_log(f"[{result.job_id}] ADD RUNS FAILED: {result.message}")
+            if result.error:
+                self.append_log(result.error)
+            title = "UUID mismatch" if result.metadata.get("uuid_mismatch") else "Failed"
+            self.add_runs_status_label.setText(
+                f"<span style='color:#b00'>&#10008; {title}: {result.message}</span>"
+            )
+            self.statusBar().showMessage("Add runs failed", 8000)
+
     def _refresh_strategy_combo(self) -> None:
         current = self.strategy_combo.currentText() if hasattr(self, "strategy_combo") else ""
         self.strategy_combo.clear()
@@ -338,12 +443,22 @@ class MainWindow(QMainWindow):
         self.server.submit(req)
 
     def _on_job_queued(self, request: ReductionRequest) -> None:
+        if request.strategy == ADD_RUNS_JOB:
+            self.statusBar().showMessage(f"Queued add runs ({len(request.runs)} runs)...", 4000)
+            return
         self.statusBar().showMessage(f"Queued reduction for run {request.sample_run}...", 4000)
 
     def _on_job_started(self, request: ReductionRequest) -> None:
+        if request.strategy == ADD_RUNS_JOB:
+            self.statusBar().showMessage(f"Adding runs {', '.join(request.runs)}...", 0)
+            self.add_runs_status_label.setText(f"Adding {', '.join(request.runs)}...")
+            return
         self.statusBar().showMessage(f"Reducing run {request.sample_run}...", 0)
 
     def _on_job_completed(self, result: ReductionResult) -> None:
+        if result.strategy == ADD_RUNS_JOB:
+            self._on_add_runs_completed(result)
+            return
         if result.status == "completed":
             self.append_log(
                 f"[{result.job_id}] Completed run {result.sample_run}: {result.message}"
@@ -475,6 +590,8 @@ class MainWindow(QMainWindow):
                     self.start_server()
 
             self._refresh_status_labels()
+            self._refresh_add_runs_dir_label()
+            self._update_add_runs_preview()
             self.append_log(f"Settings saved to {self._settings_path}")
 
     def closeEvent(self, event) -> None:  # type: ignore[override]

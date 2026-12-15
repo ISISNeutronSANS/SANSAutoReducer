@@ -13,12 +13,19 @@ from sans_auto_reducer.config import AppSettings
 from sans_auto_reducer.models import ReductionRequest, ReductionResult
 from sans_auto_reducer.reduction.base import get_default_registry
 import sans_auto_reducer.reduction.strategies  # noqa: F401
+from sans_auto_reducer.reduction.add_runs import ADD_RUNS_JOB, add_runs_job
 
 
 def run_worker(request_path: Path, settings_path: Path, result_path: Path) -> int:
     """Load request & settings JSON, execute strategy, and write result JSON."""
     request = ReductionRequest.from_dict(json.loads(request_path.read_text(encoding="utf-8")))
     settings = AppSettings.from_dict(json.loads(settings_path.read_text(encoding="utf-8")))
+
+    if request.strategy == ADD_RUNS_JOB:
+        result = add_runs_job(request, settings)
+        result_path.parent.mkdir(parents=True, exist_ok=True)
+        result_path.write_text(json.dumps(result.to_dict(), indent=2), encoding="utf-8")
+        return 0 if result.status == "completed" else 1
 
     registry = get_default_registry()
     if settings.custom_strategies_dir:

@@ -27,6 +27,8 @@ class ReductionRequest:
     wavelength_min: Optional[float] = None
     wavelength_max: Optional[float] = None
     extra_params: Dict[str, Any] = field(default_factory=dict)
+    #: Runs to add together (only used by "add_runs" jobs)
+    runs: List[str] = field(default_factory=list)
     callback_url: Optional[str] = None
     job_id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
     created_at: str = field(
@@ -46,6 +48,11 @@ class ReductionRequest:
         for key in ("can_run", "sample_trans", "sample_direct", "can_trans", "can_direct"):
             if key in filtered and filtered[key] is not None:
                 filtered[key] = str(filtered[key])
+        if "runs" in filtered:
+            raw = filtered["runs"] or []
+            if isinstance(raw, (str, int)):
+                raw = [raw]
+            filtered["runs"] = [str(r) for r in raw]
         return cls(**filtered)
 
 
