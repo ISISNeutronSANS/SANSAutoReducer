@@ -230,9 +230,18 @@ class SansPlotWidget(QWidget):
     def replot(self) -> None:
         """Redraw the figure using the currently selected datasets and plot options."""
         opts = self.get_options()
-        self.figure.clear()
-        self._colorbar = None
-        self.ax = self.figure.add_subplot(111)
+        if self._colorbar is not None:
+            try:
+                self._colorbar.remove()
+            except Exception:
+                pass
+            self._colorbar = None
+
+        if not hasattr(self, "ax") or self.ax is None or self.ax not in self.figure.axes:
+            self.figure.clear()
+            self.ax = self.figure.add_subplot(111)
+        else:
+            self.ax.clear()
 
         if not self._datasets:
             self.ax.set_title("ISIS SANS Reduced Data")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 import uuid
 
@@ -48,6 +49,11 @@ class ReductionRequest:
         for key in ("can_run", "sample_trans", "sample_direct", "can_trans", "can_direct"):
             if key in filtered and filtered[key] is not None:
                 filtered[key] = str(filtered[key])
+        if "output_dir" in filtered and filtered["output_dir"] is not None:
+            out_str = str(filtered["output_dir"]).strip()
+            if ".." in Path(out_str).parts:
+                raise ValueError(f"Invalid output_dir '{out_str}': directory traversal is not permitted.")
+            filtered["output_dir"] = out_str
         if "runs" in filtered:
             raw = filtered["runs"] or []
             if isinstance(raw, (str, int)):

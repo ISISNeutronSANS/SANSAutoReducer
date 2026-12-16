@@ -69,7 +69,13 @@ def save_1d_nxcansas(
             )
             d_qe.attrs["units"] = "1/A"
 
+        proc_grp = entry.create_group("sasprocess")
+        proc_grp.attrs["NX_class"] = "NXprocess"
+        proc_grp.attrs["canSAS_class"] = "SASprocess"
+        proc_grp.create_dataset("name", data="SANSAutoReducer")
         if metadata:
+            for key, val in metadata.items():
+                proc_grp.attrs[str(key)] = str(val)
             note_grp = entry.create_group("sasnote")
             note_grp.attrs["NX_class"] = "NXnote"
             for key, val in metadata.items():
@@ -121,7 +127,13 @@ def save_2d_nxcansas(
             )
             d_ie.attrs["units"] = "1/cm"
 
+        proc_grp = entry.create_group("sasprocess")
+        proc_grp.attrs["NX_class"] = "NXprocess"
+        proc_grp.attrs["canSAS_class"] = "SASprocess"
+        proc_grp.create_dataset("name", data="SANSAutoReducer")
         if metadata:
+            for key, val in metadata.items():
+                proc_grp.attrs[str(key)] = str(val)
             note_grp = entry.create_group("sasnote")
             note_grp.attrs["NX_class"] = "NXnote"
             for key, val in metadata.items():
@@ -170,6 +182,9 @@ def _load_hdf5_nxcansas(path: Path, label: Optional[str] = None) -> ReducedDatas
                 title = _decode_attr(raw_title)
             if "sasnote" in parent:
                 for k, v in parent["sasnote"].attrs.items():
+                    meta[str(k)] = _decode_attr(v)
+            if "sasprocess" in parent:
+                for k, v in parent["sasprocess"].attrs.items():
                     meta[str(k)] = _decode_attr(v)
 
         display_label = label or title or path.stem

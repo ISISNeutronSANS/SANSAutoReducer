@@ -1,10 +1,10 @@
 {
   "instrument": "LARMOR",
-  "user_file": "/home/isissansspark/Documents/data/LARMOR/Masks/USER_Buchholz_263D_Changer_r100461.TOML",
+  "user_file": "./tests/testdata/USER_263D_Changer_r100461.TOML",
   "data_search_dirs": [
-    "/home/isissansspark/Documents/data/LARMOR/Masks/"
+    "./tests/testdata"
   ],
-  "raw_data_dir": "/ISISData/LARMOR/Instrument/data/cycle_26_3",
+  "raw_data_dir": "./tests/testdata/rawdata",
   "run_filename_template": "{instrument}00{run}.nxs",
   "output_dir": "./reduced_data",
   "default_sample_trans": "100462",

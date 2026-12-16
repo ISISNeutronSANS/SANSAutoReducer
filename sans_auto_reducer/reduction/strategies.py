@@ -160,56 +160,6 @@ def _find_suffixed_workspace(
     return candidates[-1]
 
 
-#: Suffixes of the uncorrected sample / can workspaces created by
-#: ``WavRangeReduction(..., save_can=True)``
-LAB_SAMPLE_SUFFIX = "_lab_sample"
-LAB_CAN_SUFFIX = "_lab_can"
-UNSUBTRACTED_SUFFIXES = (LAB_SAMPLE_SUFFIX, LAB_CAN_SUFFIX)
-
-
-def _wav_range_reduction(
-    ici: Any,
-    wav_min: Optional[float],
-    wav_max: Optional[float],
-    save_can: bool = False,
-) -> Any:
-    """Call ``ici.WavRangeReduction`` optionally requesting the ``save_can`` outputs.
-
-    Falls back to a plain call if the installed Mantid does not support ``save_can``.
-    """
-    if save_can:
-        try:
-            return ici.WavRangeReduction(wav_min, wav_max, ici.DefaultTrans, save_can=True)
-        except TypeError as exc:
-            print(
-                f"WARNING: WavRangeReduction does not accept save_can ({exc}); "
-                "uncorrected sample/can will be produced by separate reductions.",
-                flush=True,
-            )
-    return ici.WavRangeReduction(wav_min, wav_max, ici.DefaultTrans)
-
-
-def _find_suffixed_workspace(
-    names: List[str], suffix: str, target_ws: str, sample_run: str
-) -> Optional[str]:
-    """Find the workspace ending with ``suffix`` best matching the reduced workspace."""
-    candidates = [n for n in names if n.endswith(suffix)]
-    if not candidates:
-        return None
-    exact = f"{target_ws}{suffix}"
-    if exact in candidates:
-        return exact
-    for name in reversed(candidates):
-        if name.startswith(target_ws):
-            return name
-    run_token = Path(str(sample_run)).stem
-    digits = "".join(ch for ch in run_token if ch.isdigit()).lstrip("0") or run_token
-    for name in reversed(candidates):
-        if digits in name:
-            return name
-    return candidates[-1]
-
-
 def _find_reduced_workspace_name(
     mtd: Any,
     sample_run: str,
@@ -737,10 +687,11 @@ class AnisotropicSectorStrategy(BaseReductionStrategy):
         wav_min = request.wavelength_min if request.wavelength_min is not None else settings.wavelength_min
         wav_max = request.wavelength_max if request.wavelength_max is not None else settings.wavelength_max
 
+        _, SaveNXcanSAS, SaveNexus, mtd, ici = _setup_isis_session(
+            request, settings, mode="1D"
+        )
+
         for phi_min, phi_max in sectors:
-            _, SaveNXcanSAS, SaveNexus, mtd, ici = _setup_isis_session(
-                request, settings, mode="1D"
-            )
             ici.SetPhiLimit(float(phi_min), float(phi_max), use_mirror=use_mirror)
             ws_name = ici.WavRangeReduction(wav_min, wav_max, ici.DefaultTrans)
             target_ws = _find_reduced_workspace_name(mtd, request.sample_run, "1D", ws_name)
