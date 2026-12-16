@@ -89,18 +89,6 @@ class SettingsDialog(QDialog):
         search_box.addWidget(add_dir_btn)
         files_form.addRow("Mantid Search Dirs:", search_box)
 
-        self.sample_trans_edit = QLineEdit()
-        files_form.addRow("Default Sample Trans Run:", self.sample_trans_edit)
-
-        self.sample_direct_edit = QLineEdit()
-        files_form.addRow("Default Sample Direct Run:", self.sample_direct_edit)
-
-        self.can_trans_edit = QLineEdit()
-        files_form.addRow("Default Can Trans Run:", self.can_trans_edit)
-
-        self.can_direct_edit = QLineEdit()
-        files_form.addRow("Default Can Direct Run:", self.can_direct_edit)
-
         tabs.addTab(files_tab, "Instrument && Files")
 
         # --- Tab 2: Reduction & Mantid ---
@@ -276,10 +264,6 @@ class SettingsDialog(QDialog):
         self.run_template_edit.setText(s.run_filename_template)
         self.output_dir_edit.setText(s.output_dir)
         self.search_dirs_edit.setPlainText("\n".join(s.data_search_dirs))
-        self.sample_trans_edit.setText(s.default_sample_trans)
-        self.sample_direct_edit.setText(s.default_sample_direct)
-        self.can_trans_edit.setText(s.default_can_trans)
-        self.can_direct_edit.setText(s.default_can_direct)
 
         idx = self.strategy_combo.findText(s.default_strategy)
         if idx >= 0:
@@ -338,10 +322,6 @@ class SettingsDialog(QDialog):
             raw_data_dir=self.raw_data_dir_edit.text().strip(),
             run_filename_template=self.run_template_edit.text().strip() or "{instrument}00{run}.nxs",
             output_dir=self.output_dir_edit.text().strip() or "./reduced_data",
-            default_sample_trans=self.sample_trans_edit.text().strip(),
-            default_sample_direct=self.sample_direct_edit.text().strip(),
-            default_can_trans=self.can_trans_edit.text().strip(),
-            default_can_direct=self.can_direct_edit.text().strip(),
             default_strategy=self.strategy_combo.currentText(),
             wavelength_min=_opt_float(self.wav_min_edit.text()),
             wavelength_max=_opt_float(self.wav_max_edit.text()),

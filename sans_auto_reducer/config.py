@@ -30,12 +30,6 @@ class AppSettings:
     run_filename_template: str = "{instrument}00{run}.nxs"
     output_dir: str = "./reduced_data"
 
-    # Default transmission / direct beam runs (can be overridden per trigger)
-    default_sample_trans: str = "100462"
-    default_sample_direct: str = "100461"
-    default_can_trans: str = "100461"
-    default_can_direct: str = "100461"
-
     # Reduction defaults
     default_strategy: str = "standard_1d"
     wavelength_min: Optional[float] = None

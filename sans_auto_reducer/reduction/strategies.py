@@ -84,23 +84,33 @@ def _setup_isis_session(
     if can_path:
         ici.AssignCan(can_path)
 
-    sample_trans = settings.resolve_run_path(
-        request.sample_trans if request.sample_trans is not None else settings.default_sample_trans
-    )
-    sample_direct = settings.resolve_run_path(
-        request.sample_direct if request.sample_direct is not None else settings.default_sample_direct
-    )
+    # Only runs supplied with the request are used - there are no default transmission
+    # or direct beam runs. With only a sample run, the sample alone is reduced.
+    sample_trans = settings.resolve_run_path(request.sample_trans)
+    sample_direct = settings.resolve_run_path(request.sample_direct)
     if sample_trans and sample_direct:
+        print(f"Sample transmission: {sample_trans} (direct {sample_direct})", flush=True)
         ici.TransmissionSample(sample_trans, sample_direct)
+    elif sample_trans or sample_direct:
+        print(
+            "WARNING: sample transmission needs both a transmission and a direct beam run; "
+            "no sample transmission correction applied.",
+            flush=True,
+        )
+    else:
+        print("No sample transmission runs supplied; no sample transmission correction.", flush=True)
 
-    can_trans = settings.resolve_run_path(
-        request.can_trans if request.can_trans is not None else settings.default_can_trans
-    )
-    can_direct = settings.resolve_run_path(
-        request.can_direct if request.can_direct is not None else settings.default_can_direct
-    )
-    if can_path and can_trans and can_direct:
-        ici.TransmissionCan(can_trans, can_direct)
+    can_trans = settings.resolve_run_path(request.can_trans)
+    can_direct = settings.resolve_run_path(request.can_direct)
+    if can_path:
+        print(f"Can run: {can_path}", flush=True)
+        if can_trans and can_direct:
+            print(f"Can transmission: {can_trans} (direct {can_direct})", flush=True)
+            ici.TransmissionCan(can_trans, can_direct)
+        else:
+            print("No can transmission runs supplied; no can transmission correction.", flush=True)
+    else:
+        print("No can run supplied; no background subtraction.", flush=True)
 
     return ConfigService, SaveNXcanSAS, SaveNexus, mtd, ici
 
@@ -461,17 +471,11 @@ def _save_unsubtracted_and_can(
         )
     else:
         # Reduce can as a standalone sample using can transmission & direct beam
-        can_trans = (
-            request.can_trans if request.can_trans is not None else settings.default_can_trans
-        )
-        can_direct = (
-            request.can_direct if request.can_direct is not None else settings.default_can_direct
-        )
         can_only_req = ReductionRequest(
             sample_run=str(request.can_run),
             can_run=None,
-            sample_trans=can_trans,
-            sample_direct=can_direct,
+            sample_trans=request.can_trans,
+            sample_direct=request.can_direct,
             user_file=request.user_file,
             wavelength_min=wav_min,
             wavelength_max=wav_max,

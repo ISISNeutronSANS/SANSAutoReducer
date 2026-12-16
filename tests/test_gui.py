@@ -85,17 +85,15 @@ def test_gui_manual_run_transmission_inputs(tmp_path: Path) -> None:
     settings_path = tmp_path / "settings.json"
     AppSettings(
         output_dir=str(tmp_path / "out"),
-        default_sample_trans="100462",
-        default_can_trans="100461",
-        default_sample_direct="100460",
         use_mock_reducer=True,
     ).save(settings_path)
 
     win = MainWindow(settings_path=settings_path, auto_start_server=False)
     try:
-        assert win.sample_trans_edit.text() == "100462"
-        assert win.can_trans_edit.text() == "100461"
-        assert win.empty_beam_trans_edit.text() == "100460"
+        # No default transmission runs: fields start empty
+        assert win.sample_trans_edit.text() == ""
+        assert win.can_trans_edit.text() == ""
+        assert win.empty_beam_trans_edit.text() == ""
 
         submitted = []
         win.server.submit = lambda req: submitted.append(req)  # type: ignore[method-assign]
