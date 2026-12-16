@@ -233,18 +233,15 @@ class MainWindow(QMainWindow):
         form.addRow("Can / Background Run:", self.can_run_edit)
 
         self.sample_trans_edit = QLineEdit()
-        self.sample_trans_edit.setPlaceholderText("e.g. 100462 (optional)")
-        self.sample_trans_edit.setText(self._settings.default_sample_trans)
+        self.sample_trans_edit.setPlaceholderText("optional - blank = no sample transmission")
         form.addRow("Sample Transmission:", self.sample_trans_edit)
 
         self.can_trans_edit = QLineEdit()
-        self.can_trans_edit.setPlaceholderText("e.g. 100461 (optional)")
-        self.can_trans_edit.setText(self._settings.default_can_trans)
+        self.can_trans_edit.setPlaceholderText("optional - blank = no can transmission")
         form.addRow("Can Transmission:", self.can_trans_edit)
 
         self.empty_beam_trans_edit = QLineEdit()
-        self.empty_beam_trans_edit.setPlaceholderText("e.g. 100461 (direct beam)")
-        self.empty_beam_trans_edit.setText(self._settings.default_sample_direct)
+        self.empty_beam_trans_edit.setPlaceholderText("optional - direct beam for transmissions")
         form.addRow("Empty Beam Transmission:", self.empty_beam_trans_edit)
 
         self.strategy_combo = QComboBox()
@@ -563,9 +560,6 @@ class MainWindow(QMainWindow):
         dlg = SettingsDialog(self._settings, self._settings_path, parent=self)
         if exec_qt(dlg) == DIALOG_ACCEPTED:
             old_host, old_port = self._settings.server_host, self._settings.server_port
-            old_sample_trans = self._settings.default_sample_trans
-            old_can_trans = self._settings.default_can_trans
-            old_direct = self._settings.default_sample_direct
 
             self._settings = dlg.get_settings()
             self._settings_path = dlg.settings_path
@@ -576,13 +570,6 @@ class MainWindow(QMainWindow):
             self._refresh_strategy_combo()
             self.auto_select_check.setChecked(self._settings.auto_select_new_datasets)
             self.mock_quick_check.setChecked(self._settings.use_mock_reducer)
-
-            if self.sample_trans_edit.text().strip() == old_sample_trans:
-                self.sample_trans_edit.setText(self._settings.default_sample_trans)
-            if self.can_trans_edit.text().strip() == old_can_trans:
-                self.can_trans_edit.setText(self._settings.default_can_trans)
-            if self.empty_beam_trans_edit.text().strip() == old_direct:
-                self.empty_beam_trans_edit.setText(self._settings.default_sample_direct)
 
             if (old_host, old_port) != (self._settings.server_host, self._settings.server_port):
                 if self.server.is_running:
