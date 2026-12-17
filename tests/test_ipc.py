@@ -59,3 +59,22 @@ def test_ipc_async_callback_notification(tmp_path: Path) -> None:
     finally:
         listener.stop()
         server.stop()
+
+
+def test_ipc_rejects_directory_traversal(tmp_path: Path) -> None:
+    settings = AppSettings(output_dir=str(tmp_path / "out"), use_mock_reducer=True)
+    server = ReductionServer(settings_provider=lambda: settings)
+    host, port = server.start(host="127.0.0.1", port=0)
+    try:
+        client = ReducerClient(f"http://{host}:{port}")
+        import pytest
+        with pytest.raises(RuntimeError, match="directory traversal is not permitted"):
+            client.trigger_reduction(
+                sample_run=100466,
+                strategy="mock_1d",
+                output_dir="../../etc/malicious",
+                wait=True,
+            )
+    finally:
+        server.stop()
+

@@ -15,6 +15,20 @@ dependencies = [
     "qtpy",
 ]
 
+[project.optional-dependencies]
+test = [
+    "pytest>=7.0",
+    "pytest-mock",
+    "pytest-qt",
+]
+dev = [
+    "pytest>=7.0",
+    "pytest-mock",
+    "pytest-qt",
+    "ruff",
+    "mypy",
+]
+
 [project.scripts]
 sans-auto-reducer = "sans_auto_reducer.gui.main_window:main"
 

@@ -62,3 +62,21 @@ def test_ascii_1d_load(tmp_path: Path) -> None:
     assert ds.ndim == 1
     assert len(ds.q) == 2
     assert np.allclose(ds.intensity_err, [0.5, 0.3])
+
+
+def test_nxcansas_provenance_sasprocess(tmp_path: Path) -> None:
+    import h5py
+
+    out = save_1d_nxcansas(
+        tmp_path / "prov_1d.h5",
+        q=np.array([0.01, 0.05]),
+        intensity=np.array([1.0, 2.0]),
+        metadata={"mask_file": "USER_test.TOML", "strategy": "standard_1d"},
+    )
+    with h5py.File(out, "r") as h5:
+        proc = h5["sasentry01/sasprocess"]
+        assert proc.attrs["canSAS_class"] == "SASprocess"
+        assert proc["name"][()].decode("utf-8") == "SANSAutoReducer"
+        assert proc.attrs["mask_file"] == "USER_test.TOML"
+        assert proc.attrs["strategy"] == "standard_1d"
+

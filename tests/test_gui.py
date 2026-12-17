@@ -155,3 +155,41 @@ def test_gui_x_error_bars_default_off_and_transmission_plot(tmp_path: Path) -> N
         assert "Transmission" in win.plot_widget.ax.get_title()
     finally:
         win.close()
+
+
+def test_gui_plot_options_toggle_and_2d_switch(tmp_path: Path) -> None:
+    app = _get_app()
+    assert app is not None
+    settings_path = tmp_path / "settings.json"
+    AppSettings(output_dir=str(tmp_path / "out"), use_mock_reducer=True).save(settings_path)
+
+    q = np.geomspace(0.01, 0.3, 20)
+    i1 = 5.0 / (1.0 + (q * 10.0) ** 2)
+    f1 = save_1d_nxcansas(tmp_path / "1d.h5", q, i1, 0.05 * i1)
+
+    f2 = save_2d_nxcansas(
+        tmp_path / "2d.h5",
+        qx=np.linspace(-0.1, 0.1, 8),
+        qy=np.linspace(-0.1, 0.1, 8),
+        intensity=np.ones((8, 8)),
+    )
+
+    win = MainWindow(settings_path=settings_path, auto_start_server=False)
+    try:
+        win.add_dataset_file(f1, select=True)
+        # Toggle options without crashing
+        win.plot_widget.grid_check.setChecked(False)
+        win.plot_widget.legend_check.setChecked(False)
+        win.plot_widget.lines_check.setChecked(True)
+        assert win.plot_widget.ax is not None
+
+        # Switch to 2D
+        win.add_dataset_file(f2, select=True)
+        assert win.plot_widget._colorbar is not None
+
+        # Switch back to 1D
+        win.dataset_list.item(1).setCheckState(QT_UNCHECKED)
+        assert win.plot_widget._colorbar is None
+    finally:
+        win.close()
+
